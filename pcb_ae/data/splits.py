@@ -1,7 +1,9 @@
 """Train / validation / test split of the chosen PCB."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from pathlib import Path
 
 import numpy as np
 
@@ -17,6 +19,7 @@ class Splits:
     X_val: np.ndarray     # held-out good images (threshold + early stopping)
     X_test: np.ndarray    # good + defective test images
     y_test: np.ndarray    # 0 = good, 1 = defective
+    test_names: list = field(default_factory=list)   # file name of every test image
 
 
 def build_splits(cfg: Config) -> Splits:
@@ -42,4 +45,5 @@ def build_splits(cfg: Config) -> Splits:
     y_test = np.concatenate([np.zeros(len(X_tn)), np.ones(len(X_ta))]).astype(int)
     print("train", X_train.shape, "| val", X_val.shape, "| test", X_test.shape,
           "| defective in test:", int(y_test.sum()))
-    return Splits(X_train, X_val, X_test, y_test)
+    test_names = [Path(p).name for p in list(te_n) + list(te_a)]
+    return Splits(X_train, X_val, X_test, y_test, test_names)

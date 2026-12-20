@@ -31,10 +31,18 @@ def sample_grid(splits: Splits, cfg, out_dir, show=False) -> None:
 
 
 def training_curve(history, out_dir, show=False) -> None:
-    fig = plt.figure()
-    plt.plot(history.history["loss"], label="train")
-    plt.plot(history.history["val_loss"], label="val")
-    plt.yscale("log"); plt.xlabel("epoch"); plt.ylabel("MSE"); plt.legend(); plt.title("Training curve")
+    h = history.history
+    lr = h.get("learning_rate", h.get("lr"))
+    fig, ax = plt.subplots(1, 2 if lr else 1, figsize=(11 if lr else 6, 3.8))
+    ax = np.atleast_1d(ax)
+    ax[0].plot(h["loss"], label="train"); ax[0].plot(h["val_loss"], label="val")
+    best = int(np.argmin(h["val_loss"]))
+    ax[0].axvline(best, c="gray", ls=":", label=f"best epoch {best + 1}")
+    ax[0].set_yscale("log"); ax[0].set_xlabel("epoch"); ax[0].set_ylabel("MSE"); ax[0].legend()
+    ax[0].set_title("Training curve")
+    if lr:
+        ax[1].plot(lr); ax[1].set_yscale("log"); ax[1].set_xlabel("epoch"); ax[1].set_title("Learning rate")
+    fig.tight_layout()
     _finish(fig, out_dir, "training_curve", show)
 
 
@@ -75,3 +83,66 @@ def int8_histogram(scores_q, y, threshold, cfg, out_dir, show=False) -> None:
     plt.axvline(threshold, c="k", ls="--", label="threshold"); plt.legend()
     plt.xlabel(f"anomaly score ({cfg.score_method}, INT8 pipeline)"); plt.title("INT8 score distributions")
     _finish(fig, out_dir, "scores_int8", show)
+
+
+def roc_compare(y, scores_f, scores_q, out_dir, show=False) -> None:
+    from sklearn.metrics import roc_auc_score
+    fig = plt.figure(figsize=(4.8, 4.2))
+    for name, sc in (("float", scores_f), ("INT8", scores_q)):
+        fpr, tpr, _ = roc_curve(y, sc)
+        plt.plot(fpr, tpr, label=f"{name} (AUROC {roc_auc_score(y, sc):.3f})")
+    plt.plot([0, 1], [0, 1], "--", c="gray")
+    plt.xlabel("false positive rate"); plt.ylabel("true positive rate"); plt.legend(); plt.title("ROC: float vs INT8")
+    _finish(fig, out_dir, "roc_float_vs_int8", show)
+
+
+def confusion_matrix(op: dict, threshold: float, out_dir, show=False) -> None:
+    m = np.array([[op["tn"], op["fp"]], [op["fn"], op["tp"]]])
+    fig, a = plt.subplots(figsize=(4, 3.6))
+    a.imshow(m, cmap="Blues")
+    for (i, j), v in np.ndenumerate(m):
+        a.text(j, i, int(v), ha="center", va="center", fontsize=14, color="white" if v > m.max() / 2 else "black")
+    a.set_xticks([0, 1], ["pred good", "pred defective"]); a.set_yticks([0, 1], ["good", "defective"])
+    a.set_title(f"Confusion matrix (threshold {threshold:.4g})")
+    fig.tight_layout()
+    _finish(fig, out_dir, "confusion_matrix", show)
+
+
+def threshold_sweep_plot(sweep, out_dir, show=False) -> None:
+    fig = plt.figure(figsize=(6, 3.8))
+    plt.plot(sweep["val_percentile"], sweep["recall"], "o-", label="defects caught (recall)")
+    plt.plot(sweep["val_percentile"], sweep["false_positive_rate"], "s-", label="good flagged (FPR)")
+    plt.xlabel("threshold = percentile of validation-good scores"); plt.ylim(-0.02, 1.02)
+    plt.legend(); plt.title("Threshold trade-off (evaluated on test)")
+    _finish(fig, out_dir, "threshold_sweep", show)
+
+
+def float_vs_int8_scatter(y, scores_f, scores_q, out_dir, show=False) -> None:
+    fig = plt.figure(figsize=(4.6, 4.2))
+    for lab, name in ((0, "good"), (1, "defective")):
+        plt.scatter(scores_f[y == lab], scores_q[y == lab], s=12, alpha=.7, label=name)
+    lim = [0, max(scores_f.max(), scores_q.max()) * 1.05]
+    plt.plot(lim, lim, "--", c="gray")
+    plt.xlabel("score (float)"); plt.ylabel("score (INT8)"); plt.legend(); plt.title("Quantisation effect on scores")
+    _finish(fig, out_dir, "float_vs_int8_scores", show)
+
+
+def method_auroc_bars(aucs_f, aucs_q, out_dir, show=False) -> None:
+    names = list(aucs_f); x = np.arange(len(names))
+    fig = plt.figure(figsize=(5.2, 3.6))
+    plt.bar(x - 0.2, [aucs_f[m] for m in names], 0.4, label="float")
+    plt.bar(x + 0.2, [aucs_q[m] for m in names], 0.4, label="INT8")
+    plt.xticks(x, names); plt.ylim(0.4, 1.0); plt.ylabel("AUROC"); plt.legend(); plt.title("AUROC by score method")
+    _finish(fig, out_dir, "auroc_by_method", show)
+
+
+def layer_cost(layer_df, out_dir, show=False) -> None:
+    d = layer_df[layer_df["params"] > 0]
+    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+    ax[0].bar(d["layer"], d["params"] / 1000); ax[0].set_ylabel("parameters (k)"); ax[0].set_title("Parameters per layer")
+    ax[1].bar(d["layer"], d["macs"] / 1e6, color="tab:orange"); ax[1].set_ylabel("MACs (millions)")
+    ax[1].set_title("Compute per layer")
+    for a in ax:
+        a.tick_params(axis="x", rotation=70)
+    fig.tight_layout()
+    _finish(fig, out_dir, "layer_cost", show)

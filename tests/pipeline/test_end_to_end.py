@@ -30,14 +30,34 @@ def _make_dataset(root):
     pd.DataFrame(rows).to_csv(root / "split_csv" / "1cls.csv", index=False)
 
 
-def test_run_all(tmp_path):
+def test_run_all_writes_complete_run_folder(tmp_path):
     _make_dataset(tmp_path / "visa")
     cfg = Config(pcb_name="pcb1", img_size=32, epochs=2, n_calib=10, data_source="local",
                  local_path=str(tmp_path / "visa"), work_dir=str(tmp_path / "work"),
                  output_dir=str(tmp_path / "out"))
-    zip_path = run_all(cfg)
-    export = tmp_path / "out" / "pcb1" / "stm32_export"
-    assert zip_path.exists()
-    for name in ("model_int8.tflite", "model_data.cc", "model_config.h", "test_samples.h", "summary.json"):
-        assert (export / name).exists(), name
-    assert (tmp_path / "out" / "pcb1" / "model.keras").exists()
+    run = run_all(cfg)
+    assert run.parent == tmp_path / "out" / "pcb1"
+
+    for rel in ("config.json", "insights.md", "report.html", "models/model.keras",
+                "plots/training_curve.png", "plots/roc_float_vs_int8.png", "plots/confusion_matrix.png",
+                "plots/threshold_sweep.png", "plots/layer_cost.png", "plots/auroc_by_method.png",
+                "tables/model_summary.txt", "tables/model_layers.csv", "tables/training_history.csv",
+                "tables/train_info.json", "tables/auroc_by_method.csv", "tables/operating_point.csv",
+                "tables/threshold_sweep.csv", "tables/test_scores.csv", "tables/mcu_budget.csv",
+                "tables/insights.json", "stm32_export/model_int8.tflite", "stm32_export/model_config.h"):
+        assert (run / rel).exists(), rel
+    # one image per test image, sorted into outcome folders
+    assert len(list((run / "images").glob("*/*.png"))) == 20
+    assert (run.parent / f"{run.name}.zip").exists()
+    assert "Insights" in (run / "insights.md").read_text()
+    assert "data:image/png;base64" in (run / "report.html").read_text()
+
+
+def test_export_reuses_latest_run(tmp_path):
+    from pcb_ae.pipeline import export_stage
+    _make_dataset(tmp_path / "visa")
+    cfg = Config(pcb_name="pcb1", img_size=32, epochs=2, n_calib=10, data_source="local",
+                 local_path=str(tmp_path / "visa"), work_dir=str(tmp_path / "work"),
+                 output_dir=str(tmp_path / "out"), save_images=False)
+    run = run_all(cfg)
+    assert export_stage(cfg) == run          # no run_name: picks the latest trained run

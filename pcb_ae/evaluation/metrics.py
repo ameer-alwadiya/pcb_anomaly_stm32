@@ -13,3 +13,34 @@ def confusion(scores: np.ndarray, y: np.ndarray, threshold: float) -> dict:
     pred = (scores > threshold).astype(int)
     return {"tp": int(((pred == 1) & (y == 1)).sum()), "fn": int(((pred == 0) & (y == 1)).sum()),
             "fp": int(((pred == 1) & (y == 0)).sum()), "tn": int(((pred == 0) & (y == 0)).sum())}
+
+
+def operating_point(c: dict) -> dict:
+    """Precision / recall / etc. from confusion counts at the chosen threshold."""
+    tp, fn, fp, tn = c["tp"], c["fn"], c["fp"], c["tn"]
+    div = lambda a, b: float(a / b) if b else 0.0
+    precision, recall = div(tp, tp + fp), div(tp, tp + fn)
+    return {**c, "precision": precision, "recall": recall, "specificity": div(tn, tn + fp),
+            "false_positive_rate": div(fp, fp + tn),
+            "f1": div(2 * precision * recall, precision + recall), "accuracy": div(tp + tn, tp + tn + fp + fn)}
+
+
+def threshold_sweep(val_scores: np.ndarray, test_scores: np.ndarray, y: np.ndarray,
+                    percentiles=(90, 95, 97.5, 99, 99.5, 99.9, 100)):
+    """Threshold from validation GOOD scores at several percentiles, evaluated on the test set."""
+    import pandas as pd
+    rows = []
+    for p in percentiles:
+        thr = float(np.percentile(val_scores, p))
+        c = operating_point(confusion(test_scores, y, thr))
+        rows.append({"val_percentile": p, "threshold": thr, "recall": c["recall"],
+                     "false_positive_rate": c["false_positive_rate"], "precision": c["precision"], "f1": c["f1"]})
+    return pd.DataFrame(rows)
+
+
+def auroc_by_method(x, recon, y, cfg) -> dict:
+    from sklearn.metrics import roc_auc_score
+    from ..config import SCORE_METHODS
+    from ..scoring import anomaly_scores
+    return {m: float(roc_auc_score(y, anomaly_scores(x, recon, m, cfg.patch_size, cfg.topk_fraction)))
+            for m in SCORE_METHODS}

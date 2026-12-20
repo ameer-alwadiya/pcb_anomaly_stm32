@@ -43,9 +43,13 @@ class Config:
     work_dir: str = "data/visa"     # where the chosen PCB is extracted
 
     # ---- outputs ----
-    output_dir: str = "outputs"     # results go to <output_dir>/<pcb_name>/
-    show_plots: bool = False        # also display plots (notebooks); they are always saved as PNG
-    download_zip: bool = False      # Colab only: trigger a browser download of the export zip
+    # Every run gets its own folder: <output_dir>/<pcb_name>/<run_name>/
+    output_dir: str = ""            # "" = auto: Google Drive (pcb_anomaly_runs) when in Colab with Drive mounted, else ./outputs
+    run_name: str = ""              # "" = new timestamped folder for train/all, latest run for export
+    save_images: bool = True        # save an input | reconstruction | error | overlay image for every test image
+    max_saved_images: int = 0       # 0 = all; N = at most N per outcome folder (hardest cases first)
+    show_plots: bool = False        # also display plots/report in a notebook; files are always saved
+    download_zip: bool = False      # Colab only: browser download of the whole run folder as a zip
 
     def __post_init__(self):
         if self.img_size % 16 != 0:
