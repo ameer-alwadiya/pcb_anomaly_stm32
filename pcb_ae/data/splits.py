@@ -1,0 +1,45 @@
+"""Train / validation / test split of the chosen PCB."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from ..config import Config
+from .archive import locate_dataset
+from .images import load_many
+from .samples import list_samples
+
+
+@dataclass
+class Splits:
+    X_train: np.ndarray   # (N, H, W, 1) float32 in [0, 1], good images only
+    X_val: np.ndarray     # held-out good images (threshold + early stopping)
+    X_test: np.ndarray    # good + defective test images
+    y_test: np.ndarray    # 0 = good, 1 = defective
+
+
+def build_splits(cfg: Config) -> Splits:
+    root, csv = locate_dataset(cfg)
+    print("Dataset root:", root)
+    print("Split file  :", csv if csv else "not found (using fallback split)")
+
+    tr_n, te_n, te_a = list_samples(cfg, root, csv)
+    print(f"train normal: {len(tr_n)} | test normal: {len(te_n)} | test anomaly: {len(te_a)}")
+    if not tr_n or not te_a:
+        raise RuntimeError("No images found - check pcb_name and the archive")
+
+    X_all = load_many(tr_n, cfg.img_size)
+    X_tn = load_many(te_n, cfg.img_size)
+    X_ta = load_many(te_a, cfg.img_size)
+
+    rng = np.random.default_rng(cfg.seed)
+    idx = rng.permutation(len(X_all))
+    n_val = int(len(idx) * cfg.val_fraction)
+    X_val, X_train = X_all[idx[:n_val]], X_all[idx[n_val:]]
+
+    X_test = np.concatenate([X_tn, X_ta])
+    y_test = np.concatenate([np.zeros(len(X_tn)), np.ones(len(X_ta))]).astype(int)
+    print("train", X_train.shape, "| val", X_val.shape, "| test", X_test.shape,
+          "| defective in test:", int(y_test.sum()))
+    return Splits(X_train, X_val, X_test, y_test)
