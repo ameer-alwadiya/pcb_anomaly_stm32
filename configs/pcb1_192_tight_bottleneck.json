@@ -1,0 +1,7 @@
+{
+  "pcb_name": "pcb1",
+  "img_size": 192,
+  "latent_ch": 6,
+  "score_method": "patchmax",
+  "thresh_percentile": 99.5
+}

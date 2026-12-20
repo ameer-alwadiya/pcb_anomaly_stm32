@@ -1,0 +1,61 @@
+"""The Config dataclass: single source of truth for every setting."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+
+SCORE_METHODS = ("mean", "patchmax", "topk")
+
+
+DATA_SOURCES = ("drive", "url", "local")
+
+
+@dataclass
+class Config:
+    # ---- model / training ----
+    pcb_name: str = "pcb1"          # pcb1 | pcb2 | pcb3 | pcb4 (train one model per PCB type)
+    img_size: int = 192             # multiple of 16. 96 = small and fast, larger sees smaller defects
+    latent_ch: int = 16             # bottleneck channels. Fewer = stronger compression
+    epochs: int = 200
+    batch_size: int = 32
+    learning_rate: float = 1e-3
+    val_fraction: float = 0.15      # share of good training images held out for validation / threshold
+    seed: int = 42
+
+    # ---- scoring ----
+    # mean     : mean squared error over all pixels (cheapest on the MCU, dilutes small defects)
+    # patchmax : max of the patch-averaged error map (the notebook's original "topk"; default)
+    # topk     : mean of the worst `topk_fraction` pixels
+    score_method: str = "patchmax"
+    patch_size: int = 5             # used by "patchmax"
+    topk_fraction: float = 0.01     # used by "topk"
+    thresh_percentile: float = 99.0  # threshold = this percentile of validation-normal scores
+
+    # ---- quantisation ----
+    n_calib: int = 300              # images used to calibrate INT8 quantisation
+
+    # ---- data ----
+    data_source: str = "drive"      # drive: zip in Google Drive | url: download | local: archive or extracted folder
+    drive_archive: str = ("/content/drive/MyDrive/Hardware & Software/Embedded Systems/"
+                          "Edge AI & TinyML/VisA_20220922.zip")
+    visa_url: str = "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar"
+    local_path: str = ""            # used when data_source == "local" (archive file or extracted directory)
+    work_dir: str = "data/visa"     # where the chosen PCB is extracted
+
+    # ---- outputs ----
+    output_dir: str = "outputs"     # results go to <output_dir>/<pcb_name>/
+    show_plots: bool = False        # also display plots (notebooks); they are always saved as PNG
+    download_zip: bool = False      # Colab only: trigger a browser download of the export zip
+
+    def __post_init__(self):
+        if self.img_size % 16 != 0:
+            raise ValueError("img_size must be a multiple of 16")
+        if self.score_method not in SCORE_METHODS:
+            raise ValueError(f"score_method must be one of {SCORE_METHODS}")
+        if self.data_source not in DATA_SOURCES:
+            raise ValueError(f"data_source must be one of {DATA_SOURCES}")
+        if self.data_source == "local" and not self.local_path:
+            raise ValueError("data_source='local' needs local_path")
+
+    def to_dict(self) -> dict:
+        return asdict(self)

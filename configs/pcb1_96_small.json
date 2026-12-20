@@ -1,0 +1,7 @@
+{
+  "pcb_name": "pcb1",
+  "img_size": 96,
+  "latent_ch": 16,
+  "score_method": "patchmax",
+  "n_calib": 300
+}
