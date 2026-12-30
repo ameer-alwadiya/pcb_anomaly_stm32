@@ -38,9 +38,9 @@ def threshold_sweep(val_scores: np.ndarray, test_scores: np.ndarray, y: np.ndarr
     return pd.DataFrame(rows)
 
 
-def auroc_by_method(x, recon, y, cfg) -> dict:
+def auroc_by_method(x, recon, y, cfg, weights=None) -> dict:
     from sklearn.metrics import roc_auc_score
     from ..config import SCORE_METHODS
     from ..scoring import anomaly_scores
-    return {m: float(roc_auc_score(y, anomaly_scores(x, recon, m, cfg.patch_size, cfg.topk_fraction)))
+    return {m: float(roc_auc_score(y, anomaly_scores(x, recon, m, cfg.patch_size, cfg.topk_fraction, weights)))
             for m in SCORE_METHODS}

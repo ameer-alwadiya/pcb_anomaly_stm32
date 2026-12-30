@@ -17,7 +17,7 @@ FIGURES = [("samples", "Dataset samples"), ("training_curve", "Training curve"),
            ("scores_int8", "INT8 score distributions with threshold"), ("confusion_matrix", "Confusion matrix"),
            ("threshold_sweep", "Threshold trade-off"), ("float_vs_int8_scores", "Float vs INT8 scores"),
            ("auroc_by_method", "AUROC by score method"), ("layer_cost", "Parameters and compute per layer"),
-           ("reconstructions", "Reconstructions and error maps")]
+           ("error_weights", "Error normalisation weights"), ("reconstructions", "Reconstructions and error maps")]
 
 
 def key_table(r: dict) -> pd.DataFrame:
@@ -35,6 +35,7 @@ def key_table(r: dict) -> pd.DataFrame:
 
 def _config_table(cfg) -> pd.DataFrame:
     keys = ("pcb_name", "img_size", "latent_ch", "epochs", "batch_size", "learning_rate", "score_method",
+            "normalise_errors", "norm_floor",
             "thresh_percentile", "n_calib", "seed")
     return pd.DataFrame([(k, getattr(cfg, k)) for k in keys], columns=["setting", "value"])
 

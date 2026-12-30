@@ -29,6 +29,8 @@ class Config:
     score_method: str = "patchmax"
     patch_size: int = 5             # used by "patchmax"
     topk_fraction: float = 0.01     # used by "topk"
+    normalise_errors: bool = True   # weight each pixel's error by its typical error on good training images
+    norm_floor: float = 0.5         # caps the weights at 1 / norm_floor; higher = gentler normalisation
     thresh_percentile: float = 99.0  # threshold = this percentile of validation-normal scores
 
     # ---- quantisation ----
@@ -56,6 +58,8 @@ class Config:
             raise ValueError("img_size must be a multiple of 16")
         if self.score_method not in SCORE_METHODS:
             raise ValueError(f"score_method must be one of {SCORE_METHODS}")
+        if self.norm_floor <= 0:
+            raise ValueError("norm_floor must be > 0")
         if self.data_source not in DATA_SOURCES:
             raise ValueError(f"data_source must be one of {DATA_SOURCES}")
         if self.data_source == "local" and not self.local_path:

@@ -12,9 +12,10 @@ def _gray3(a):
     return np.repeat((np.clip(a, 0, 1) * 255).astype(np.uint8)[..., None], 3, axis=-1)
 
 
-def composite(x, r, vmax: float, header: str, panel_px: int = 192) -> Image.Image:
+def composite(x, r, vmax: float, header: str, panel_px: int = 192, weights=None) -> Image.Image:
     x2, r2 = x[..., 0], r[..., 0]
-    err = np.clip((x2 - r2) ** 2 / vmax, 0, 1)
+    w = 1.0 if weights is None else weights[..., 0]
+    err = np.clip((x2 - r2) ** 2 * w / vmax, 0, 1)
     heat = (colormaps["inferno"](err)[..., :3] * 255).astype(np.uint8)
     base = _gray3(x2).astype(np.float32)
     overlay = (base * (1 - 0.6 * err[..., None]) + np.array([255, 0, 0]) * 0.6 * err[..., None]).astype(np.uint8)
@@ -30,13 +31,13 @@ def composite(x, r, vmax: float, header: str, panel_px: int = 192) -> Image.Imag
     return canvas
 
 
-def save_test_images(run, cfg, X, recon, y, scores, threshold, names):
+def save_test_images(run, cfg, X, recon, y, scores, threshold, names, weights=None):
     """Write one PNG per test image (INT8 pipeline) into images/<outcome>/.
     Returns (counts per outcome, {outcome: [paths, hardest first]})."""
     pred = (scores > threshold).astype(int)
     outcome = np.where(y == 1, np.where(pred == 1, "true_positive", "false_negative"),
                        np.where(pred == 1, "false_positive", "true_negative"))
-    vmax = max(float(np.percentile((X - recon) ** 2, 99.5)), 1e-6)     # common colour scale for comparability
+    vmax = max(float(np.percentile((X - recon) ** 2 * (1.0 if weights is None else weights), 99.5)), 1e-6)     # common colour scale for comparability
     counts, files = {}, {}
     for oc in OUTCOMES:
         ids = np.where(outcome == oc)[0]
@@ -52,7 +53,7 @@ def save_test_images(run, cfg, X, recon, y, scores, threshold, names):
             verdict = "defective" if pred[i] else "good"
             head = f"{name}  truth={'defective' if y[i] else 'good'}  score={scores[i]:.4g}  thr={threshold:.4g}  -> {verdict}"
             path = d / f"{i:04d}_{name}_{scores[i]:.4g}.png"
-            composite(X[i], recon[i], vmax, head).save(path)
+            composite(X[i], recon[i], vmax, head, weights=weights).save(path)
             files[oc].append(path)
         counts[oc] = int(len(ids))
     return counts, files

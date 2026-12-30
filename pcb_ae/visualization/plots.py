@@ -60,14 +60,24 @@ def score_distributions(scores, y, cfg, out_dir, show=False, tag="float") -> Non
     _finish(fig, out_dir, f"scores_{tag}", show)
 
 
-def reconstructions(splits: Splits, recon, out_dir, show=False) -> None:
+def error_weights(weights, out_dir, show=False) -> None:
+    fig = plt.figure()
+    plt.imshow(weights[..., 0], cmap="viridis"); plt.colorbar(label="weight"); plt.axis("off")
+    plt.title("Error weights (dark = usually badly reconstructed)")
+    _finish(fig, out_dir, "error_weights", show)
+
+
+def reconstructions(splits: Splits, recon, out_dir, show=False, weights=None) -> None:
+    err = (splits.X_test - recon) ** 2
+    if weights is not None:
+        err = err * weights
     y = splits.y_test
     sel = list(np.where(y == 0)[0][:3]) + list(np.where(y == 1)[0][:3])
     fig, ax = plt.subplots(3, len(sel), figsize=(2.4 * len(sel), 7))
     for j, i in enumerate(sel):
         ax[0, j].imshow(splits.X_test[i, ..., 0], cmap="gray", vmin=0, vmax=1)
         ax[1, j].imshow(recon[i, ..., 0], cmap="gray", vmin=0, vmax=1)
-        ax[2, j].imshow((splits.X_test[i, ..., 0] - recon[i, ..., 0]) ** 2, cmap="inferno")
+        ax[2, j].imshow(err[i, ..., 0], cmap="inferno")
         ax[0, j].set_title("good" if y[i] == 0 else "defective", fontsize=9)
         for r in range(3):
             ax[r, j].axis("off")

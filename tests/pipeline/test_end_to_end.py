@@ -44,7 +44,8 @@ def test_run_all_writes_complete_run_folder(tmp_path):
                 "tables/model_summary.txt", "tables/model_layers.csv", "tables/training_history.csv",
                 "tables/train_info.json", "tables/auroc_by_method.csv", "tables/operating_point.csv",
                 "tables/threshold_sweep.csv", "tables/test_scores.csv", "tables/mcu_budget.csv",
-                "tables/insights.json", "stm32_export/model_int8.tflite", "stm32_export/model_config.h"):
+                "tables/insights.json", "stm32_export/model_int8.tflite", "stm32_export/model_config.h",
+                "stm32_export/error_weights.h", "stm32_export/error_weights.cc", "plots/error_weights.png"):
         assert (run / rel).exists(), rel
     # one image per test image, sorted into outcome folders
     assert len(list((run / "images").glob("*/*.png"))) == 20

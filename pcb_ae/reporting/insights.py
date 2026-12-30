@@ -45,6 +45,11 @@ def generate(r: dict) -> list[Insight]:
     else:
         add("info", "Score method", f"The configured '{method}' score is within 0.02 AUROC of the best method ('{best_m}').")
 
+    # ---- error normalisation
+    if r.get("auc_raw") is not None:
+        gain = auc_q - r["auc_raw"]
+        add("warn" if gain < -0.01 else "info", "Error normalisation", f"INT8 AUROC is {auc_q:.3f} with normalised errors vs {r['auc_raw']:.3f} without ({gain:+.3f}). Changes of a few hundredths are within noise for a test set of this size. Disable with --no-normalise-errors.")
+
     # ---- separation
     if r["median_good"] > 0:
         add("info", "Score separation", f"The median defective score is {r['median_bad'] / r['median_good']:.1f}x the median good score ({r['median_bad']:.4g} vs {r['median_good']:.4g}).")

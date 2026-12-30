@@ -8,6 +8,7 @@ from ..data import Splits, build_splits
 from ..evaluation import evaluate_float
 from ..models import build_from_config
 from ..reporting import RunDir, tables
+from ..scoring import fit_error_weights
 from ..training import train
 from ..visualization import plots
 from .common import seed_everything
@@ -35,7 +36,11 @@ def train_stage(cfg: Config, splits: Splits | None = None, run: RunDir | None = 
     plots.training_curve(history, run.plots, cfg.show_plots)
     model.save(run.models / "model.keras")
 
-    recon, scores, _ = evaluate_float(model, splits, cfg)
+    weights = None
+    if cfg.normalise_errors:
+        recon_train = model.predict(splits.X_train, batch_size=64, verbose=0)
+        weights = fit_error_weights(splits.X_train, recon_train, cfg.patch_size, cfg.norm_floor).values
+    recon, scores, _ = evaluate_float(model, splits, cfg, weights)
     plots.score_distributions(scores, splits.y_test, cfg, run.plots, cfg.show_plots, tag="float")
-    plots.reconstructions(splits, recon, run.plots, cfg.show_plots)
+    plots.reconstructions(splits, recon, run.plots, cfg.show_plots, weights)
     return model, splits, run
