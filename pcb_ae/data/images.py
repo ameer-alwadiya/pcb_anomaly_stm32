@@ -44,3 +44,23 @@ def load_boards(paths, size: int, align_boards: bool):
                                "boards on a neutral background (pcb1). Use --no-align-boards.")
         print(f"Warning: board not found in {missed} of {len(out)} images; the whole image is used for those")
     return np.stack([i for i, _ in out])[..., None].astype(np.float32) / 255.0, pins_up
+
+
+def load_masks(paths, size: int, align_boards: bool):
+    """Defect masks (N, size, size) for VisA defect photos, warped like the photos. None if any mask is missing."""
+    files = [p.parents[2] / "Masks" / "Anomaly" / f"{p.stem}.png" for p in paths]
+    if not all(f.exists() for f in files):
+        return None
+
+    def one(p, f):
+        with Image.open(f) as m:
+            mask = Image.fromarray((np.asarray(m.convert("L")) > 0).astype(np.uint8) * 255)
+        pose = None
+        if align_boards:
+            with Image.open(p) as im:
+                pose = find_board(im.convert("RGB"))
+        small = align(mask, pose, size) if pose else mask.resize((size, size), Image.BOX)
+        return np.asarray(small) > 0
+
+    with ThreadPoolExecutor(8) as ex:
+        return np.stack(list(ex.map(one, paths, files)))

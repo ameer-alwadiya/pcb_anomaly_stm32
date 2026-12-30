@@ -10,8 +10,8 @@ from tensorflow import keras
 from ..config import Config
 from ..data import Splits, build_splits
 from ..deployment import mcu_report, write_export
-from ..evaluation import (auroc_by_method, by_orientation, choose_threshold, confusion, evaluate_float, operating_point,
-                          threshold_sweep)
+from ..evaluation import (auroc_by_method, by_orientation, choose_threshold, confusion, evaluate_float,
+                          localisation_table, operating_point, threshold_sweep, worst_patch_on_defect)
 from ..quantization import Int8Runner, convert_float, convert_int8
 from ..reporting import RunDir, images, insights, report, tables
 from ..scoring import fit_error_weights, make_scorer
@@ -79,6 +79,13 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
         orient.to_csv(run.tables / "by_orientation.csv", index=False)
         print("\nBy orientation:\n" + orient.round(3).to_string(index=False))
 
+    local = None
+    if splits.masks_test is not None and cfg.score_method == "patchmax":
+        hit = worst_patch_on_defect(xq_test, rq_test, splits.masks_test, cfg.patch_size, weights)
+        local = localisation_table(scores_q, y, hit, threshold)
+        local.to_csv(run.tables / "localisation.csv", index=False)
+        print("\nWorst patch on the marked defect:\n" + local.to_string(index=False))
+
     # ---- MCU budgets
     mcu = mcu_report(runner.interp, runner.inp["index"], len(tflite_int8))
 
@@ -115,7 +122,7 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
         "median_good": float(np.median(scores_q[y == 0])), "median_bad": float(np.median(scores_q[y == 1])),
         "worst_fn": list(zip(fn["image"], fn["score_int8"])), "worst_fp": list(zip(fp["image"], fp["score_int8"])),
         "n_train": len(splits.X_train), "n_val": len(splits.X_val), "n_test": len(splits.X_test),
-        "n_defective": int(y.sum()), "orientation": None if orient is None else orient.to_dict("records"), "train_info": tables.read_train_info(run)}
+        "n_defective": int(y.sum()), "localisation": None if local is None else local.to_dict("records"), "orientation": None if orient is None else orient.to_dict("records"), "train_info": tables.read_train_info(run)}
     found = insights.generate(results)
     md = report.write_insights_md(run, cfg, results, found, auroc_df, layer_df)
     html = report.write_report_html(run, cfg, results, found, auroc_df, layer_df, image_files)

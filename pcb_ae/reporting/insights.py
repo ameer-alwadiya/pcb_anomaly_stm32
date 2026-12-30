@@ -35,6 +35,10 @@ def generate(r: dict) -> list[Insight]:
         auc = "not defined" if g["auroc_int8"] != g["auroc_int8"] else f"{g['auroc_int8']:.3f}"
         add("info", f"Boards {g['orientation']}", f"INT8 AUROC {auc} on {g['good']} good and {g['defective']} defective boards; {g['defects_caught']} defects caught, {g['false_alarms']} false alarms." + (" Too few boards for a reliable figure." if few else " Orientation cannot inflate this figure, so prefer it to the overall AUROC."))
 
+    # ---- right reason
+    for g in r.get("localisation") or []:
+        add("info", f"Right reason, {g['cut_off']}", f"{g['caught']} of {g['defective']} defects caught, {g['caught_on_defect']} of them with the worst patch on the marked defect. The rest were caught for another reason, so they may be luck.")
+
     # ---- quantisation
     drop = auc_f - auc_q
     if drop > 0.02:

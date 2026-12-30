@@ -59,6 +59,8 @@ def test_export_reuses_latest_run(tmp_path):
     _make_dataset(tmp_path / "visa")
     cfg = Config(pcb_name="pcb1", img_size=32, epochs=2, n_calib=10, data_source="local",
                  local_path=str(tmp_path / "visa"), work_dir=str(tmp_path / "work"),
-                 output_dir=str(tmp_path / "out"), save_images=False)
+                 output_dir=str(tmp_path / "out"), save_images=False,
+                 synthetic_defects=0.8, test_subset="dev")
     run = run_all(cfg)
+    assert len(pd.read_csv(run / "tables/test_scores.csv")) == 10       # half of the 20 test boards
     assert export_stage(cfg) == run          # no run_name: picks the latest trained run
