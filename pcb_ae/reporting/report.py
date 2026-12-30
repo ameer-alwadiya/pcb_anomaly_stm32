@@ -34,7 +34,7 @@ def key_table(r: dict) -> pd.DataFrame:
 
 
 def _config_table(cfg) -> pd.DataFrame:
-    keys = ("pcb_name", "img_size", "latent_ch", "epochs", "batch_size", "learning_rate", "score_method",
+    keys = ("pcb_name", "img_size", "latent_ch", "epochs", "batch_size", "learning_rate", "align_boards", "score_method",
             "normalise_errors", "norm_floor",
             "thresh_percentile", "n_calib", "seed")
     return pd.DataFrame([(k, getattr(cfg, k)) for k in keys], columns=["setting", "value"])

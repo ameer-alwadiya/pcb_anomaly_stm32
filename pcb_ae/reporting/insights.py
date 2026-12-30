@@ -29,6 +29,12 @@ def generate(r: dict) -> list[Insight]:
     else:
         add("bad", "Detection quality", f"INT8 AUROC is {auc_q:.3f}, close to chance. Check the sample and reconstruction plots: if defects are invisible at {r['img_size']}x{r['img_size']}, raise img_size; if the reconstruction copies defects, shrink latent_ch.")
 
+    # ---- orientation
+    for g in r.get("orientation") or []:
+        few = min(g["good"], g["defective"]) < 20
+        auc = "not defined" if g["auroc_int8"] != g["auroc_int8"] else f"{g['auroc_int8']:.3f}"
+        add("info", f"Boards {g['orientation']}", f"INT8 AUROC {auc} on {g['good']} good and {g['defective']} defective boards; {g['defects_caught']} defects caught, {g['false_alarms']} false alarms." + (" Too few boards for a reliable figure." if few else " Orientation cannot inflate this figure, so prefer it to the overall AUROC."))
+
     # ---- quantisation
     drop = auc_f - auc_q
     if drop > 0.02:

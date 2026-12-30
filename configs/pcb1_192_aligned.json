@@ -1,0 +1,7 @@
+{
+  "pcb_name": "pcb1",
+  "img_size": 192,
+  "latent_ch": 16,
+  "align_boards": true,
+  "score_method": "patchmax"
+}
