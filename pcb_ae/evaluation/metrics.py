@@ -38,6 +38,27 @@ def threshold_sweep(val_scores: np.ndarray, test_scores: np.ndarray, y: np.ndarr
     return pd.DataFrame(rows)
 
 
+def by_orientation(scores: np.ndarray, y: np.ndarray, pins_up: np.ndarray | None, threshold: float):
+    """AUROC and counts per board orientation, or None if orientation is unknown.
+
+    In pcb1 most defective test boards are pins down and most good ones pins up, so the overall AUROC partly
+    rewards telling orientations apart. Within one group that cannot happen.
+    """
+    import pandas as pd
+    from sklearn.metrics import roc_auc_score
+    if pins_up is None or not (pins_up >= 0).any():
+        return None
+    rows = []
+    for name, value in (("pins down", 0), ("pins up", 1)):
+        m = pins_up == value
+        n_bad, n_good = int(y[m].sum()), int((y[m] == 0).sum())
+        c = confusion(scores[m], y[m], threshold)
+        rows.append({"orientation": name, "good": n_good, "defective": n_bad,
+                     "auroc_int8": float(roc_auc_score(y[m], scores[m])) if n_bad and n_good else float("nan"),
+                     "defects_caught": c["tp"], "false_alarms": c["fp"]})
+    return pd.DataFrame(rows)
+
+
 def auroc_by_method(x, recon, y, cfg, weights=None) -> dict:
     from sklearn.metrics import roc_auc_score
     from ..config import SCORE_METHODS

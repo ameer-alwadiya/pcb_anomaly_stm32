@@ -22,6 +22,9 @@ class Config:
     val_fraction: float = 0.15      # share of good training images held out for validation / threshold
     seed: int = 42
 
+    # ---- input alignment ----
+    align_boards: bool = False      # find the (blue) board, turn it pins-down and crop to it. Train and export must match
+
     # ---- scoring ----
     # mean     : mean squared error over all pixels (cheapest on the MCU, dilutes small defects)
     # patchmax : max of the patch-averaged error map (the notebook's original "topk"; default)
@@ -29,7 +32,7 @@ class Config:
     score_method: str = "patchmax"
     patch_size: int = 5             # used by "patchmax"
     topk_fraction: float = 0.01     # used by "topk"
-    normalise_errors: bool = True   # weight each pixel's error by its typical error on good training images
+    normalise_errors: bool = False  # weight each pixel's error by its typical error on good training images
     norm_floor: float = 0.5         # caps the weights at 1 / norm_floor; higher = gentler normalisation
     thresh_percentile: float = 99.0  # threshold = this percentile of validation-normal scores
 

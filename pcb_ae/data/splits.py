@@ -9,7 +9,7 @@ import numpy as np
 
 from ..config import Config
 from .archive import locate_dataset
-from .images import load_many
+from .images import load_boards, load_many
 from .samples import list_samples
 
 
@@ -20,6 +20,7 @@ class Splits:
     X_test: np.ndarray    # good + defective test images
     y_test: np.ndarray    # 0 = good, 1 = defective
     test_names: list = field(default_factory=list)   # file name of every test image
+    pins_up_test: np.ndarray | None = None           # 1 = pins up, 0 = pins down, -1 = unknown (as photographed)
 
 
 def build_splits(cfg: Config) -> Splits:
@@ -32,9 +33,9 @@ def build_splits(cfg: Config) -> Splits:
     if not tr_n or not te_a:
         raise RuntimeError("No images found - check pcb_name and the archive")
 
-    X_all = load_many(tr_n, cfg.img_size)
-    X_tn = load_many(te_n, cfg.img_size)
-    X_ta = load_many(te_a, cfg.img_size)
+    X_all = load_boards(tr_n, cfg.img_size, True)[0] if cfg.align_boards else load_many(tr_n, cfg.img_size)
+    X_tn, up_n = load_boards(te_n, cfg.img_size, cfg.align_boards)
+    X_ta, up_a = load_boards(te_a, cfg.img_size, cfg.align_boards)
 
     rng = np.random.default_rng(cfg.seed)
     idx = rng.permutation(len(X_all))
@@ -46,4 +47,4 @@ def build_splits(cfg: Config) -> Splits:
     print("train", X_train.shape, "| val", X_val.shape, "| test", X_test.shape,
           "| defective in test:", int(y_test.sum()))
     test_names = [Path(p).name for p in list(te_n) + list(te_a)]
-    return Splits(X_train, X_val, X_test, y_test, test_names)
+    return Splits(X_train, X_val, X_test, y_test, test_names, np.concatenate([up_n, up_a]))

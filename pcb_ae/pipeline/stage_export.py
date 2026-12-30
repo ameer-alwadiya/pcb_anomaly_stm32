@@ -10,7 +10,7 @@ from tensorflow import keras
 from ..config import Config
 from ..data import Splits, build_splits
 from ..deployment import mcu_report, write_export
-from ..evaluation import (auroc_by_method, choose_threshold, confusion, evaluate_float, operating_point,
+from ..evaluation import (auroc_by_method, by_orientation, choose_threshold, confusion, evaluate_float, operating_point,
                           threshold_sweep)
 from ..quantization import Int8Runner, convert_float, convert_int8
 from ..reporting import RunDir, images, insights, report, tables
@@ -74,6 +74,10 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
     print(f"Defects caught: {c['tp']}/{c['tp'] + c['fn']}  ({op['recall']:.0%}) | "
           f"good flagged as defective: {c['fp']}/{c['fp'] + c['tn']}  ({op['false_positive_rate']:.0%})")
     sweep = threshold_sweep(scores_val, scores_q, y)
+    orient = by_orientation(scores_q, y, splits.pins_up_test, threshold)
+    if orient is not None:
+        orient.to_csv(run.tables / "by_orientation.csv", index=False)
+        print("\nBy orientation:\n" + orient.round(3).to_string(index=False))
 
     # ---- MCU budgets
     mcu = mcu_report(runner.interp, runner.inp["index"], len(tflite_int8))
@@ -111,7 +115,7 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
         "median_good": float(np.median(scores_q[y == 0])), "median_bad": float(np.median(scores_q[y == 1])),
         "worst_fn": list(zip(fn["image"], fn["score_int8"])), "worst_fp": list(zip(fp["image"], fp["score_int8"])),
         "n_train": len(splits.X_train), "n_val": len(splits.X_val), "n_test": len(splits.X_test),
-        "n_defective": int(y.sum()), "train_info": tables.read_train_info(run)}
+        "n_defective": int(y.sum()), "orientation": None if orient is None else orient.to_dict("records"), "train_info": tables.read_train_info(run)}
     found = insights.generate(results)
     md = report.write_insights_md(run, cfg, results, found, auroc_df, layer_df)
     html = report.write_report_html(run, cfg, results, found, auroc_df, layer_df, image_files)
@@ -121,6 +125,9 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
     # ---- STM32 export
     metrics = {"auroc_float": auc_f, "auroc_int8": auc_q, "auroc_int8_without_normalisation": auc_raw,
                "defects_caught": f"{c['tp']}/{c['tp'] + c['fn']}", "false_alarms": f"{c['fp']}/{c['fp'] + c['tn']}"}
+    if orient is not None:
+        metrics["auroc_int8_by_orientation"] = {r["orientation"]: None if np.isnan(r["auroc_int8"]) else r["auroc_int8"]
+                                                for r in orient.to_dict("records")}
     write_export(cfg, run.root, tflite_int8=tflite_int8, tflite_float=tflite_float, runner=runner,
                  threshold=threshold, arena_est=mcu["arena_est"], X_test=splits.X_test, y_test=y,
                  scores_q=scores_q, metrics=metrics, norm=norm)

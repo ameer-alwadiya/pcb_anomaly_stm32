@@ -34,7 +34,7 @@ def test_run_all_writes_complete_run_folder(tmp_path):
     _make_dataset(tmp_path / "visa")
     cfg = Config(pcb_name="pcb1", img_size=32, epochs=2, n_calib=10, data_source="local",
                  local_path=str(tmp_path / "visa"), work_dir=str(tmp_path / "work"),
-                 output_dir=str(tmp_path / "out"))
+                 output_dir=str(tmp_path / "out"), normalise_errors=True)
     run = run_all(cfg)
     assert run.parent == tmp_path / "out" / "pcb1"
 
