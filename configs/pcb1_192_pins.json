@@ -6,5 +6,6 @@
   "synthetic_defects": 0.8,
   "pin_defects": 0.3,
   "pin_check": true,
-  "score_method": "patchmax"
+  "score_method": "patchmax",
+  "thresh_percentile": 90.0
 }
