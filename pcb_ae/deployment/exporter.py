@@ -20,7 +20,7 @@ def _pick_median(scores: np.ndarray, mask: np.ndarray) -> int:
 
 def write_export(cfg: Config, out_dir: Path, *, tflite_int8: bytes, tflite_float: bytes, runner,
                  threshold: float, arena_est: int, X_test: np.ndarray, y_test: np.ndarray,
-                 scores_q: np.ndarray, metrics: dict, norm=None) -> Path:
+                 scores_q: np.ndarray, metrics: dict, norm=None, pin_cut: float | None = None) -> Path:
     """Create <out_dir>/stm32_export/ plus a zip next to it. Returns the zip path."""
     export_dir = Path(out_dir) / "stm32_export"
     if export_dir.exists():
@@ -59,6 +59,10 @@ def write_export(cfg: Config, out_dir: Path, *, tflite_int8: bytes, tflite_float
 #define ALIGN_MARGIN_SIDE         {MARGIN_SIDE}f
 #define ALIGN_MARGIN_TOP          {MARGIN_TOP}f
 #define ALIGN_MARGIN_BOTTOM       {MARGIN_BOTTOM}f
+// If 1, also flag the board when its lowest pin contrast is below PIN_CONTRAST_MIN (steps in pcb_ae/evaluation/pin_check.py).
+// Contrasts are measured on the aligned input image with pixels in 0..1.
+#define PIN_CHECK                 {int(pin_cut is not None)}
+#define PIN_CONTRAST_MIN          {(pin_cut or 0.0):#.6g}f
 #define MODEL_INPUT_SCALE         {runner.s_in:.9g}f
 #define MODEL_INPUT_ZERO_POINT    {int(runner.zp_in)}
 #define MODEL_OUTPUT_SCALE        {runner.s_out:.9g}f
@@ -91,7 +95,7 @@ def write_export(cfg: Config, out_dir: Path, *, tflite_int8: bytes, tflite_float
         f"static const int8_t kSampleDefective[{n}] = {{\n{c_ints(runner.quantize_input(X_test[i_bad]))}\n}};\n")
 
     summary = {"pcb": cfg.pcb_name, "img_size": cfg.img_size, "score_method": cfg.score_method,
-               "align_boards": cfg.align_boards, "normalise_errors": norm is not None,
+               "align_boards": cfg.align_boards, "normalise_errors": norm is not None, "pin_contrast_min": pin_cut,
                "threshold": threshold, "int8_kb": len(tflite_int8) / 1024,
                "arena_lower_bound_kb": arena_est / 1024, **metrics}
     (export_dir / "summary.json").write_text(json.dumps(summary, indent=2))

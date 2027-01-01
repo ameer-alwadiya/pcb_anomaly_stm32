@@ -8,6 +8,8 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from ..data.pins import PIN_BOTTOM, PIN_PITCH, PIN_TOP, PIN_X
+
 
 def _box(rng, size, lo, hi):
     h, w = (max(2, int(rng.uniform(lo, hi) * size)) for _ in range(2))
@@ -87,6 +89,31 @@ def _bent(x, rng):
     cols = np.clip(np.arange(w)[None] - shift[:, None], 0, w - 1).round().astype(int)
     out = x.copy()
     out[i:i + h, j:j + w] = np.take_along_axis(x[i:i + h, j:j + w], cols, axis=1)
+    return out
+
+
+def damage_pins(x, rng):
+    """Remove, shorten or bend one or more of the four pins. Only for aligned boards."""
+    n = x.shape[0]
+    top, bottom, pitch = round(PIN_TOP * n), round(PIN_BOTTOM * n), PIN_PITCH * n
+    out = x.copy()
+    count = int(rng.choice([1, 2, 3, 4], p=[0.6, 0.25, 0.1, 0.05]))
+    for p in rng.choice(len(PIN_X), count, replace=False):
+        # A pin's cell also holds its shadow, which falls on the right.
+        left, w = round(PIN_X[p] * n - 0.35 * pitch), round(pitch)
+        kind = rng.choice(["missing", "short", "bent"], p=[0.45, 0.2, 0.35])
+        start = top if kind != "short" else int(rng.uniform(top + 0.15 * (bottom - top), top + 0.7 * (bottom - top)))
+        src = left - int(rng.integers(3, 6)) * w if rng.random() < 0.5 else round(PIN_X[-1] * n + rng.uniform(1.5, 4) * pitch)
+        # Take the background from beside the header. The first pin's cell must not be filled from another pin.
+        src = min(src, round(PIN_X[0] * n - 0.6 * pitch) - w) if src < PIN_X[-1] * n else src
+        out[start:bottom, left:left + w] = x[start:bottom, src:src + w]
+        if kind == "bent":
+            line = x[top:bottom, left:left + max(2, round(0.6 * pitch))]
+            length = int(rng.uniform(0.5, 1.0) * len(line))
+            lean = rng.uniform(0.4, 2.0) * pitch * rng.choice([-1, 1])
+            for r in range(length):
+                j = int(np.clip(round(left + lean * r / length), 0, n - line.shape[1]))
+                out[top + r, j:j + line.shape[1]] = np.maximum(out[top + r, j:j + line.shape[1]], line[r])
     return out
 
 

@@ -5,13 +5,14 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from tensorflow import keras
 
 from ..config import Config
 from ..data import Splits, build_splits
 from ..deployment import mcu_report, write_export
 from ..evaluation import (auroc_by_method, by_orientation, choose_threshold, confusion, evaluate_float,
-                          localisation_table, operating_point, threshold_sweep, worst_patch_on_defect)
+                          localisation_table, operating_point, pin_cutoff, pin_scores, pin_table, threshold_sweep, worst_patch_on_defect)
 from ..quantization import Int8Runner, convert_float, convert_int8
 from ..reporting import RunDir, images, insights, report, tables
 from ..scoring import fit_error_weights, make_scorer
@@ -86,6 +87,17 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
         local.to_csv(run.tables / "localisation.csv", index=False)
         print("\nWorst patch on the marked defect:\n" + local.to_string(index=False))
 
+    pin_cut = None
+    if cfg.pin_check:
+        pin_cut = pin_cutoff(splits.X_train)
+        pins = pin_scores(splits.X_test)
+        pin_df = pin_table(scores_q > threshold, pins < pin_cut, y)
+        pin_df.to_csv(run.tables / "pin_check.csv", index=False)
+        pd.DataFrame({"image": splits.test_names, "is_defective": y, "pin_contrast": pins,
+                      "flagged": pins < pin_cut}).to_csv(run.tables / "pin_scores.csv", index=False)
+        print(f"\nPin check (cut-off {pin_cut:.4f}, good validation boards flagged: "
+              f"{int((pin_scores(splits.X_val) < pin_cut).sum())}/{len(splits.X_val)}):\n" + pin_df.to_string(index=False))
+
     # ---- MCU budgets
     mcu = mcu_report(runner.interp, runner.inp["index"], len(tflite_int8))
 
@@ -137,7 +149,7 @@ def export_stage(cfg: Config, splits: Splits | None = None, model: keras.Model |
                                                 for r in orient.to_dict("records")}
     write_export(cfg, run.root, tflite_int8=tflite_int8, tflite_float=tflite_float, runner=runner,
                  threshold=threshold, arena_est=mcu["arena_est"], X_test=splits.X_test, y_test=y,
-                 scores_q=scores_q, metrics=metrics, norm=norm)
+                 scores_q=scores_q, metrics=metrics, norm=norm, pin_cut=pin_cut)
 
     zip_path = report.zip_run(run)
     print(f"\nRun folder : {run.root}\nReport     : {html}\nInsights   : {md}\nRun zip    : {zip_path}")

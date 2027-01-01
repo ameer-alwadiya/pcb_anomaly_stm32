@@ -16,7 +16,7 @@ def make_repair_datasets(splits: Splits, cfg: Config):
 
     def hurt(x):
         shape = x.shape
-        a, b, w = tf.numpy_function(lambda v: damaged_triple(v, cfg.synthetic_defects, rng), [x], [tf.float32] * 3)
+        a, b, w = tf.numpy_function(lambda v: damaged_triple(v, cfg.synthetic_defects, rng, cfg.pin_defects), [x], [tf.float32] * 3)
         a.set_shape(shape); b.set_shape(shape); w.set_shape(shape[:3])
         return a, b, w
 
@@ -25,12 +25,12 @@ def make_repair_datasets(splits: Splits, cfg: Config):
                 .shuffle(len(splits.X_train), seed=cfg.seed)
                 .map(augment, num_parallel_calls=tf.data.AUTOTUNE)
                 .batch(cfg.batch_size).map(hurt).prefetch(tf.data.AUTOTUNE))
-    val = damaged_triple(splits.X_val, cfg.synthetic_defects, np.random.default_rng(cfg.seed + 1))
+    val = damaged_triple(splits.X_val, cfg.synthetic_defects, np.random.default_rng(cfg.seed + 1), cfg.pin_defects)
     return train_ds, tf.data.Dataset.from_tensor_slices(val).batch(cfg.batch_size)
 
 
 def make_datasets(splits: Splits, cfg: Config):
-    if cfg.synthetic_defects > 0:
+    if cfg.synthetic_defects > 0 or cfg.pin_defects > 0:
         return make_repair_datasets(splits, cfg)
     train_ds = (tf.data.Dataset.from_tensor_slices(splits.X_train)
                 .shuffle(len(splits.X_train), seed=cfg.seed)
