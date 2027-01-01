@@ -4,6 +4,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 
+TEST_SUBSETS = ("all", "dev", "final")
+
+
 SCORE_METHODS = ("mean", "patchmax", "topk")
 
 
@@ -22,8 +25,15 @@ class Config:
     val_fraction: float = 0.15      # share of good training images held out for validation / threshold
     seed: int = 42
 
+    synthetic_defects: float = 0.0  # share of training images damaged on the input side only, so the model learns to repair
+    pin_defects: float = 0.0        # share of training images that also get a missing, short or bent pin (needs align_boards)
+
+    # ---- evaluation ----
+    test_subset: str = "all"        # dev = half of the test boards, for comparing ideas | final = the other half | all
+
     # ---- input alignment ----
     align_boards: bool = False      # find the (blue) board, turn it pins-down and crop to it. Train and export must match
+    pin_check: bool = False         # also check the four pins by brightness, next to the model (pcb1, needs align_boards)
 
     # ---- scoring ----
     # mean     : mean squared error over all pixels (cheapest on the MCU, dilutes small defects)
@@ -61,6 +71,16 @@ class Config:
             raise ValueError("img_size must be a multiple of 16")
         if self.score_method not in SCORE_METHODS:
             raise ValueError(f"score_method must be one of {SCORE_METHODS}")
+        if self.test_subset not in TEST_SUBSETS:
+            raise ValueError(f"test_subset must be one of {TEST_SUBSETS}")
+        if not 0 <= self.synthetic_defects <= 1:
+            raise ValueError("synthetic_defects must be between 0 and 1")
+        if not 0 <= self.pin_defects <= 1:
+            raise ValueError("pin_defects must be between 0 and 1")
+        if (self.pin_defects > 0 or self.pin_check) and not self.align_boards:
+            raise ValueError("pin_defects and pin_check need align_boards, because they use fixed pin positions")
+        if self.pin_check and self.img_size < 192:
+            raise ValueError("pin_check needs img_size >= 192: pins are too thin in smaller images")
         if self.norm_floor <= 0:
             raise ValueError("norm_floor must be > 0")
         if self.data_source not in DATA_SOURCES:

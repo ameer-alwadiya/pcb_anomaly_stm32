@@ -9,8 +9,9 @@ import numpy as np
 
 from ..config import Config
 from .archive import locate_dataset
-from .images import load_boards, load_many
+from .images import load_boards, load_many, load_masks
 from .samples import list_samples
+from .subsets import defect_types, dev_mask
 
 
 @dataclass
@@ -21,6 +22,8 @@ class Splits:
     y_test: np.ndarray    # 0 = good, 1 = defective
     test_names: list = field(default_factory=list)   # file name of every test image
     pins_up_test: np.ndarray | None = None           # 1 = pins up, 0 = pins down, -1 = unknown (as photographed)
+    masks_test: np.ndarray | None = None             # (N, H, W) bool, the marked defect; empty for good boards
+    types_test: list = field(default_factory=list)   # "good" or the defect label
 
 
 def build_splits(cfg: Config) -> Splits:
@@ -47,4 +50,18 @@ def build_splits(cfg: Config) -> Splits:
     print("train", X_train.shape, "| val", X_val.shape, "| test", X_test.shape,
           "| defective in test:", int(y_test.sum()))
     test_names = [Path(p).name for p in list(te_n) + list(te_a)]
-    return Splits(X_train, X_val, X_test, y_test, test_names, np.concatenate([up_n, up_a]))
+    pins_up = np.concatenate([up_n, up_a])
+    types = defect_types(root, cfg.pcb_name, test_names, y_test)
+    m = load_masks([Path(p) for p in te_a], cfg.img_size, cfg.align_boards)
+    masks = None if m is None else np.concatenate([np.zeros((len(te_n), *m.shape[1:]), dtype=bool), m])
+
+    if cfg.test_subset != "all":
+        keep = dev_mask(test_names, types, pins_up)
+        if cfg.test_subset == "final":
+            keep = ~keep
+        X_test, y_test, pins_up = X_test[keep], y_test[keep], pins_up[keep]
+        test_names = [n for n, k in zip(test_names, keep) if k]
+        types = [t for t, k in zip(types, keep) if k]
+        masks = None if masks is None else masks[keep]
+        print(f"test subset '{cfg.test_subset}': {len(y_test)} boards, {int(y_test.sum())} defective")
+    return Splits(X_train, X_val, X_test, y_test, test_names, pins_up, masks, types)

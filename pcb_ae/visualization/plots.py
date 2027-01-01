@@ -20,9 +20,11 @@ def _finish(fig, out_dir: Path, name: str, show: bool) -> None:
 def sample_grid(splits: Splits, cfg, out_dir, show=False) -> None:
     X_ta = splits.X_test[splits.y_test == 1]
     fig, ax = plt.subplots(2, 6, figsize=(14, 5))
-    for i in range(6):
-        ax[0, i].imshow(splits.X_train[i, ..., 0], cmap="gray", vmin=0, vmax=1); ax[0, i].axis("off")
-        ax[1, i].imshow(X_ta[i, ..., 0], cmap="gray", vmin=0, vmax=1); ax[1, i].axis("off")
+    for row, X in zip(ax, (splits.X_train, X_ta)):
+        for a in row:
+            a.axis("off")
+        for a, x in zip(row, X):                     # small datasets may have fewer than six
+            a.imshow(x[..., 0], cmap="gray", vmin=0, vmax=1)
     ax[0, 0].set_title("good (train)", loc="left"); ax[1, 0].set_title("defective (test)", loc="left")
     fig.suptitle(f"{cfg.pcb_name} at {cfg.img_size}x{cfg.img_size} grayscale. "
                  "If defects are invisible here, raise img_size")
